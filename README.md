@@ -26,7 +26,7 @@ A 3D railway and trading game developed with Unity and C#.
 
 \- Generic ArrayStack implementation
 
-\- Generic ArrayQueue implementation
+\- Generic RingQueue implementation
 
 \- Edit Mode unit tests
 
