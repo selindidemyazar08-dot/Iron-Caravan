@@ -1,11 +1,11 @@
 using NUnit.Framework;
 
-public class ArrayQueueTests
+public class RingQueueTests
 {
     [Test]
     public void Enqueue_Dequeue_FIFO()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -19,7 +19,7 @@ public class ArrayQueueTests
     [Test]
     public void Count_ReturnsCorrectValue()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         Assert.That(queue.Count(), Is.EqualTo(0));
 
@@ -36,7 +36,7 @@ public class ArrayQueueTests
     [Test]
     public void Peek_DoesNotRemoveElement()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -48,7 +48,7 @@ public class ArrayQueueTests
     [Test]
     public void Enqueue_ExpandsCapacity()
     {
-        var queue = new ArrayQueue<int>(2);
+        var queue = new RingQueue<int>(2);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -63,7 +63,7 @@ public class ArrayQueueTests
     [Test]
     public void Queue_WrapAround()
     {
-        var queue = new ArrayQueue<int>(3);
+        var queue = new RingQueue<int>(3);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -83,7 +83,7 @@ public class ArrayQueueTests
     [Test]
     public void Queue_ExpandsAfterWrapAround()
     {
-        var queue = new ArrayQueue<int>(3);
+        var queue = new RingQueue<int>(3);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -103,7 +103,7 @@ public class ArrayQueueTests
     [Test]
     public void Clear_EmptiesQueue()
     {
-        var queue = new ArrayQueue<int>(3);
+        var queue = new RingQueue<int>(3);
 
         queue.Enqueue(10);
         queue.Enqueue(20);
@@ -125,7 +125,7 @@ public class ArrayQueueTests
     [Test]
     public void TryDequeue_ReturnsTrueWhenNotEmpty()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         queue.Enqueue(10);
 
@@ -139,7 +139,7 @@ public class ArrayQueueTests
     [Test]
     public void TryDequeue_ReturnsFalseWhenEmpty()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         bool sonuc = queue.TryDequeue(out int eleman);
 
@@ -150,7 +150,7 @@ public class ArrayQueueTests
     [Test]
     public void Dequeue_ThrowsWhenEmpty()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         Assert.Throws<System.InvalidOperationException>(
             () => queue.Dequeue());
@@ -159,7 +159,7 @@ public class ArrayQueueTests
     [Test]
     public void Peek_ThrowsWhenEmpty()
     {
-        var queue = new ArrayQueue<int>(4);
+        var queue = new RingQueue<int>(4);
 
         Assert.Throws<System.InvalidOperationException>(
             () => queue.Peek());
@@ -169,10 +169,10 @@ public class ArrayQueueTests
     public void Constructor_RejectsInvalidCapacity()
     {
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => new ArrayQueue<int>(0));
+            () => new RingQueue<int>(0));
 
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => new ArrayQueue<int>(-1));
+            () => new RingQueue<int>(-1));
     }
 }
 

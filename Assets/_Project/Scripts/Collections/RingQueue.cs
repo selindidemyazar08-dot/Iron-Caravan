@@ -1,10 +1,10 @@
-public class ArrayQueue<T>
+public class RingQueue<T>
 {
     T[] elemanlar;
     int eleman_sayisi = 0;
     int head = 0;
     int tail = 0;
-    public ArrayQueue(int kapasite)
+    public RingQueue(int kapasite)
     {
         if (kapasite <= 0)
         {
