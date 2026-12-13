@@ -136,3 +136,11 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+# Unity Profiler temporary captures
+/ProfilerCaptures/
+
+# Third-party Asset Store packages
+/Assets/KoreanRailroadMika3-161/
+/Assets/KoreanRailroadMika3-161.meta
+/Assets/Polyeler/
+/Assets/Polyeler.meta
