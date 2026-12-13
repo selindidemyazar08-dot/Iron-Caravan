@@ -94,3 +94,39 @@ be required to restore the railway scene.
 
 6\. Open SampleScene.
 
+\## Verification
+
+
+
+\- Stack and Queue Edit Mode tests passed.
+
+\- Play Mode locomotive movement was verified.
+
+\- A clean repository clone was tested successfully
+
+&#x20; after restoring the third-party asset folders.
+
+
+
+\## Asset Restoration
+
+
+
+Restore the following folders under Assets,
+
+including their original .meta files:
+
+
+
+\- KoreanRailroadMika3-161
+
+\- Polyeler
+
+
+
+Fresh Asset Store installation has not been verified.
+
+Custom rail prefab and material settings may need
+
+to be restored manually.
+
