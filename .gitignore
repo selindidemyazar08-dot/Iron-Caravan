@@ -136,3 +136,23 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+# Unity Profiler temporary captures
+/ProfilerCaptures/
+
+# Third-party Asset Store packages
+/Assets/KoreanRailroadMika3-161/
+/Assets/KoreanRailroadMika3-161.meta
+/Assets/Polyeler/
+/Assets/Polyeler.meta
+# Additional third-party assets
+/Assets/Bad_Raccoon/
+/Assets/Bad_Raccoon.meta
+/Assets/Pizza&Games/
+/Assets/Pizza&Games.meta
+
+# Poly Molly assets - pending redistribution license review
+/Assets/_Project/Environment/PolyMolly/
+/Assets/_Project/Environment/PolyMolly.meta
+
+# Local environment previews
+/MountainValley_Previews/
