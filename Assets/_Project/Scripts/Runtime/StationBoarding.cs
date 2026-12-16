@@ -11,10 +11,32 @@ public sealed class StationBoarding : MonoBehaviour
 {
     readonly StationSession<Transform> session = new StationSession<Transform>();
     Transform coach;
-    Text title, counts, status, nextLabel;
-    Button board, next, back;
+    internal StationSession<Transform> QueueState => session;
+    internal event System.Action Changed;
+    internal void Expire(Transform actor)
+    {
+        actor.gameObject.SetActive(false);
+        Changed?.Invoke();
+    }
+    internal void Cancel()
+    {
+        if (session.Cancel(out var actor)) actor.gameObject.SetActive(false);
+        Changed?.Invoke();
+    }
     bool savedOrtho;
     bool platformView;
+    internal bool Platform => platformView;
+    internal bool Busy => session.Boarding;
+    internal int Aboard => session.Aboard;
+    internal void Leave()
+    {
+        if (platformView) ToggleView();
+
+    }
+    internal void ClosePlatform()
+    {
+        if (platformView) ToggleView();
+    }
     Vector3 savedPosition;
     Quaternion savedRotation;
     const string ScenePath = "Assets/_Project/Environment/Scenes/ENV_MountainValley_01.unity";
@@ -58,11 +80,17 @@ public sealed class StationBoarding : MonoBehaviour
             Comparer<Transform>.Create(
                 (a, b) => a.position.z.CompareTo(b.position.z)));
 
+        var data = Resources.Load<ValleyDefinition>("Valley");
+        int index = 0;
         foreach (var actor in actors)
             if (actor.parent == station && actor.gameObject.activeSelf &&
                 (actor.name == "PassengerActor" || actor.name == "Reader" ||
                  actor.name == "Traveller" || actor.name == "Rancher"))
-                session.Enqueue(actor);
+            {
+                if (++index > data.Car(0).capacity) continue;
+                if (index == data.VipTicket) session.Priority(actor, 0);
+                else session.Enqueue(actor);
+            }
 
         if (!EventSystem.current && !FindAnyObjectByType<EventSystem>())
         {
@@ -75,30 +103,14 @@ public sealed class StationBoarding : MonoBehaviour
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280, 720);
-        scaler.matchWidthOrHeight = .5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         gameObject.AddComponent<GraphicRaycaster>();
 
-        var panel = Box("Station panel", transform, 24, 24, 320, 372);
-        panel.gameObject.AddComponent<Image>().color = new Color32(16, 32, 36, 242);
-
-        Label(panel, "IRON CARAVAN    /    01", 14, 15).color = new Color32(235, 190, 115, 255);
-
-        title = Label(panel, "Title", 49, 26);
-        counts = Label(panel, "Counts", 91, 19);
-        status = Label(panel, "Status", 125, 17);
-
-        board = Control(panel, "Bindir", 18, 174, 284, BeginBoarding);
-        next = Control(panel, "Tren", 18, 236, 166, Forward);
-        nextLabel = next.GetComponentInChildren<Text>();
-        back = Control(panel, "Geri", 194, 236, 108, Back);
-
-        Control(panel, "Peron / Harita", 18, 298, 284, ToggleView);
-
-        Refresh();
+        gameObject.AddComponent<CaravanController>().Setup(this, station, data);
     }
 
-    void ToggleView()
+    internal void ToggleView()
     {
         if (!Camera.main) return;
 
@@ -125,7 +137,7 @@ public sealed class StationBoarding : MonoBehaviour
 
     Vector3 Door => coach.TransformPoint(-2.9f, 0, -6.5f);
 
-    void BeginBoarding()
+    internal void BeginBoarding()
     {
         if (session.TryStart())
             StartCoroutine(BoardInOrder());
@@ -133,7 +145,7 @@ public sealed class StationBoarding : MonoBehaviour
 
     IEnumerator BoardInOrder()
     {
-        Refresh();
+        Changed?.Invoke();
 
         while (session.Boarding)
         {
@@ -153,7 +165,7 @@ public sealed class StationBoarding : MonoBehaviour
             passenger.localPosition = new Vector3(0, 1.6f, -6 + (session.Aboard - 1) * 1.5f);
             passenger.gameObject.SetActive(false);
 
-            Refresh();
+            Changed?.Invoke();
         }
     }
 
@@ -171,88 +183,4 @@ public sealed class StationBoarding : MonoBehaviour
         }
     }
 
-    void Forward()
-    {
-        session.Forward();
-        Refresh();
-    }
-
-    void Back()
-    {
-        session.Back();
-        Refresh();
-    }
-
-    void Refresh()
-    {
-        int remaining = session.Remaining;
-        int aboard = session.Aboard;
-        bool boarding = session.Boarding;
-        var current = session.Current;
-
-        title.text = current == Page.Station ? "Kalkış istasyonu" :
-            current == Page.Train ? "Tren" : "Yolcu bilgileri";
-
-        counts.text = $"Peronda   {remaining}       Trende   {aboard}";
-
-        status.text = current == Page.Passengers
-            ? (aboard == 0 ? "Vagon boş" : $"Son binen: {session.LastPassenger.name}")
-            : current == Page.Train
-                ? $"Yolcu vagonu   /   {aboard} kişi"
-                : boarding
-                    ? $"Yolcu {aboard + 1:00} biniyor..."
-                    : remaining == 0
-                        ? "Biniş tamamlandı"
-                        : "Binişe hazır";
-
-        board.gameObject.SetActive(current == Page.Station);
-        board.interactable = !boarding && remaining > 0;
-
-        nextLabel.text = current == Page.Station ? "Tren" : "Yolcular";
-        next.gameObject.SetActive(current != Page.Passengers);
-
-        back.interactable = session.CanGoBack;
-    }
-
-    static RectTransform Box(string id, Transform parent, int x, int y, int w, int h)
-    {
-        var rect = new GameObject(id, typeof(RectTransform)).GetComponent<RectTransform>();
-
-        rect.SetParent(parent, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-        rect.anchoredPosition = new Vector2(x, -y);
-        rect.sizeDelta = new Vector2(w, h);
-
-        return rect;
-    }
-
-    static Text Label(RectTransform parent, string value, int y, int size)
-    {
-        var label = Box(value, parent, 18, y, (int)parent.sizeDelta.x - 36, 36)
-            .gameObject.AddComponent<Text>();
-
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontSize = size;
-        label.alignment = TextAnchor.MiddleLeft;
-        label.text = value;
-        label.raycastTarget = false;
-
-        return label;
-    }
-
-    static Button Control(RectTransform panel, string value, int x, int y, int width, UnityEngine.Events.UnityAction action)
-    {
-        var rect = Box(value, panel, x, y, width, 54);
-
-        var image = rect.gameObject.AddComponent<Image>();
-        image.color = new Color32(33, 119, 111, 255);
-
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.onClick.AddListener(action);
-
-        Label(rect, value, 9, 20).alignment = TextAnchor.MiddleCenter;
-
-        return button;
-    }
 }

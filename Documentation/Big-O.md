@@ -49,3 +49,26 @@ LocomotiveController.Update performs a constant number of vector and transform o
 * EditMode tests: 22 passed (10 stack tests and 12 queue tests), 0 failed.
 * Profiler: LocomotiveController.Update showed 0 B GC Alloc in the inspected frame. The overall capture contained allocations, so zero allocation across all gameplay frames has not yet been established.
 
+## Entegrasyon dalı
+
+Önceki ölçümler Sprint 1 prototipine aittir. Yeni vadi sahnesinde Game.Runtime, Game.Simulation ve Game.Collections katmanlarını kullanır. Simülasyon ve koleksiyonlar UnityEngine bağımlılığı taşımaz.
+
+| İşlem | Süre | Ek alan ve gerekçe |
+|---|---|---|
+| Bilinen düğümden sonra ekleme / çıkarma | O(1) | Bağlar değiştirilir. Yeni düğüm yalnızca satın alırken üretilir. |
+| SplitAfter / Concat | O(m) / O(1) | Kopan m düğüm sayılır. Önceden ayrılmış boş liste tekrar kullanılır. |
+| Ters çevirme / Auto-Arrange | O(n) / O(n log n) | Bağlar ters çevrilir veya bağlı liste Merge Sort ile birleştirilir. Sıralamanın çağrı yığını O(log n). |
+| Hat üzerinde takip | O(w log p) | w vagon için p örnekli CSV'de ikili arama. O(w+p) başlangıç belleği. |
+| Yolcu ve telgraf | amortize O(1) | İptal edilen biletler bir kez atlanır. VIP için sabit sıralı heap O(log n). |
+| Menü ve havuz | amortize O(1) | ArrayStack kullanılır. Nesne havuzu önceden doldurulur. |
+| Komut | amortize O(1) | Geri al ve yinele sabit maliyetlidir. Yeni komutta r adet redo kaydını temizlemek O(r). |
+| Zaman pusulası | O(1) kayıt ve okuma | 500 sabit struct. Olay sınırı geçilirse takvim yeniden kurulur, O(e log e). Kopma değişirse bağlantılar geri yüklenir. |
+| Envanter | O(n) tek ekleme | Sıralı dizinin sonuna eklenen tek öğe Insertion Sort ile yerine kayar. Genel kötü durum O(n²). |
+| Pazar | O(n log n) | Merge Sort kararlı, eşit anahtarlar önceki sıralamayı korur. Geçici alan O(n). |
+| Yerel sıralama | ortalama O(n log n), kötü O(n²) | Hybrid Quick Sort, küçük aralıkta Insertion Sort, küçük tarafı önce işleyerek O(log n) çağrı yığını. |
+| Auto-Load | ortalama O(n log n) seçim | Oranla azalan sıralama ve açgözlü seçim. En iyi toplam değer garantisi yok. Stok arama ve tek tek envantere işleme ile bütün düğmenin maliyeti O(n²). |
+| En kârlı k teklif | O(n log k) | HeapPartialSort yalnız k sonucu tutar. Hat-yük tekliflerinin giriş dizisi O(n), k=5. |
+| BFS | O(V+E) | Kuyruk, ziyaret dizisi ve öncüller O(V). Ağırlık kullanmaz. |
+| Dijkstra | O((V+E) log V) | Negatif olmayan kenarlar, MinHeap ve DecreaseKey. Çalışma alanı O(V). StationGraph önceden ayrılan O(V × azami çıkış) yuva kullanır. |
+
+İstasyon ve pazar menülerinde tek seferlik dizi ve metin üretimi vardır. Simülasyon çekirdeğiyle arayüzün bellek ölçümleri birbirinden ayrıdır.

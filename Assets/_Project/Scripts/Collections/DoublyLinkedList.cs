@@ -119,12 +119,22 @@ public class DoublyLinkedList<T>
             throw new ArgumentNullException(nameof(hedef));
         }
 
-        DoublyLinkedList<T> yeni_liste =
-            new DoublyLinkedList<T>();
+        var result = new DoublyLinkedList<T>();
+        SplitAfter(hedef, result);
+        return result;
+    }
+
+    // Reuse a preallocated destination when a coupling breaks during simulation.
+    public void SplitAfter(Node<T> hedef, DoublyLinkedList<T> yeni_liste)
+    {
+        if (hedef == null || yeni_liste == null)
+            throw new ArgumentNullException();
+        if (yeni_liste == this || yeni_liste.adet != 0)
+            throw new ArgumentException("Expected a distinct empty destination.");
 
         if (hedef.sonraki == null)
         {
-            return yeni_liste;
+            return;
         }
 
         yeni_liste.ilk = hedef.sonraki;
@@ -144,7 +154,6 @@ public class DoublyLinkedList<T>
 
         adet -= yeni_liste.adet;
 
-        return yeni_liste;
     }
 
     public void Concat(DoublyLinkedList<T> ikinci_liste)
