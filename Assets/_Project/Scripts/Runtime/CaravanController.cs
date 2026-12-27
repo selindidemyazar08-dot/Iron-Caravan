@@ -8,6 +8,7 @@ public sealed class CaravanController : MonoBehaviour
     ValleyView view;
     CaravanPanel panel;
     readonly RingQueue<string> feed = new RingQueue<string>(8);
+    JourneyFrame previous, sampled;
     int throttle;
     bool rewind;
     float nextMessage;
@@ -51,6 +52,8 @@ public sealed class CaravanController : MonoBehaviour
         var k = Keyboard.current;
         if (k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed)) panel?.Edit(ctx.action == undo ? -1 : -2);
     }
+    void OnDestroy() => view?.Dispose();
+
     void OnDisable()
     {
         back.performed -= OnBack;
@@ -74,11 +77,12 @@ public sealed class CaravanController : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null)
         {
+            if (kb.tabKey.wasPressedThisFrame) panel.ToggleNavigation();
             throttle = kb.wKey.isPressed ? 1 : kb.sKey.isPressed ? -1 : 0;
             rewind = kb.rKey.isPressed;
         }
         var mouse = Mouse.current;
-        if (mouse != null) view.Zoom = Mathf.Clamp(view.Zoom - mouse.scroll.ReadValue().y * 2, 16, 85);
+        if (mouse != null && panel.Active && !station.Platform) view.Scroll(mouse.scroll.ReadValue().y);
     }
 
     void FixedUpdate()
@@ -94,7 +98,9 @@ public sealed class CaravanController : MonoBehaviour
             return;
         }
         bool reverse = panel.ReadCompass() || rewind;
+        previous = Game.Trip.State;
         Game.Trip.Step(throttle, reverse);
+        sampled = Game.Trip.State;
         if (reverse) feed.Clear();
         if (Time.unscaledTime >= nextMessage && feed.TryDequeue(out var text))
         {
@@ -104,5 +110,18 @@ public sealed class CaravanController : MonoBehaviour
         panel.Dashboard(reverse);
     }
 
-    void LateUpdate() => view.Draw(Game.Trip, station.Platform);
+    void LateUpdate()
+    {
+        var state = Game.Trip.State;
+        float position = state.Position;
+        // The renderer trails by one fixed tick. Rewind uses the same pair in reverse.
+        if (sampled.Tick == state.Tick && previous.Route == state.Route &&
+            previous.Split == state.Split && previous.LostMask == state.LostMask &&
+            Mathf.Abs(previous.Tick-state.Tick)==1 && panel.Active && !Game.Settled)
+        {
+            float fraction = (float)((Time.timeAsDouble-Time.fixedTimeAsDouble)/Time.fixedDeltaTime);
+            position = Mathf.Lerp(previous.Position,state.Position,fraction);
+        }
+        view.Draw(Game.Trip, station.Platform, position);
+    }
 }

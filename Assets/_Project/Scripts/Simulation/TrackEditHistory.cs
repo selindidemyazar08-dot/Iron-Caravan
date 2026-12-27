@@ -18,6 +18,9 @@ public class TrackEditHistory
         redo.Clear();
     }
 
+    public IEditorCommand PendingUndo => CanUndo() ? undo.Peek() : null;
+    public IEditorCommand PendingRedo => CanRedo() ? redo.Peek() : null;
+
     public void Undo()
     {
         if (undo.TryPop(out IEditorCommand command))

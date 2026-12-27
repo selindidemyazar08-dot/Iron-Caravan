@@ -1,3 +1,27 @@
+# v0.2.0 teknik teslim
+
+## Hareket ve kamera
+
+Unity sabit zaman adımı 0,02 saniyedir. CaravanController, FixedUpdate öncesi ve sonrası iki simülasyon durumunu tutar. LateUpdate, geçen süre oranıyla rota mesafesini ara değerler. ValleyView lokomotif, vagonlar ve kamera hedefini aynı ara mesafeden çıkarır. Bağlantı ve hat değişimlerinde eski konumla karışımı keser. Yön, rayın iki tarafındaki örneklerden hesaplanır. Takip yönü yumuşatılır. Normal kamera eğimi 44 derecedir. Fareyle seçilen yakınlaştırma saldırı sonrasında korunur. Makaslarda üst üste gelen yüzeylere milimetrik kot farkı uygulanır.
+
+## Baskın ve geri sarma
+
+JourneyFrame içinde StrikeTick ve LostMask saklanır. Bağlantı koptuğunda 250 adımlık kurtarma penceresi açılır. Süre bitince ayrılan dizinin ilk düğümü önceden ayrılmış bir DoublyLinkedList içinde tutulur. Kalan düğümler bağlanır. Geçmişe dönüldüğünde aynı düğüm geri takılır ve o karedeki bağlantı durumu uygulanır. Yolcu sayısı kalkış bileti sayısı ile yolcu vagonunun kayıp bitinden türetilir. İkinci baskında ilk kayıp korunur.
+
+Market kalkışta yük listesini sabitler. Yükleri ağırdan hafife ana vagona, sığmayan partileri ek vagona atar. Yolculuk sırasında alım ve satış kapalıdır. Kayıp maskesi değişince envanter başlangıç listesinden yeniden hesaplanır. Bu işlem para hareketi oluşturmaz. Satıştan sonra geri sarma kapanır. Yeni seferde standart vagonlar yeniden sağlanır. Kaybedilen ek yük vagonu aktarılmaz.
+
+Normal kare kaydı ve geri alma O(1) maliyetlidir. Kayıp sınırında yük listesini tekrar kurmak O(n), olay takvimini yeniden kurmak O(e log e) sürer. n parti, e planlı olay sayısıdır. Sabit 500 karelik tamponun veri yükü 18.000 bayttır. Dizinin nesne başlığı ve kalkış listesi bu sayıya dahil değildir.
+
+## Ölçüm
+
+Unity 6000.3.29f1 Edit Mode turunda 242 test geçti. PerformanceBudget, 1.000 Dijkstra sorgusunda ortalama 0,02639 ms ve 0 GC.Alloc kaydetti. Time Compass simülasyonu 20.000 ileri ve geri adımda 0 GC.Alloc kaydetti. Ölçüm oyun arayüzünü, çizimi veya tüm çalıştırılabilir dosyayı kapsamaz.
+
+Ortak Wagon_Base varyantı mevcut değildir. Üç prefabın GUID ve bağlantıları korunmuştur. SM_LittleRock_04 ve SM_LittleRock_06 dış kaynaklı modellerindeki konveks gövdelerde Unity 256 çokgen sınırından dolayı kısmi gövde kullanıyor. Kaynak paket değiştirilmedi.
+
+---
+
+## Önceki sürüm kayıtları
+
 # Güncel arayüz ve testler
 
 [Son kabul kaydı](UI-Acceptance.md) arayüz yenilemesinin sonuçlarını içerir. Aşağıdaki ilk entegrasyon ölçümleri tarihsel karşılaştırma içindir.

@@ -1,3 +1,23 @@
+# Windows x64 v0.2.0 · 27 Aralık 2026
+
+Unity 6000.3.29f1 ile çalıştırılan son turda 242 Edit Mode ve 10 Play Mode testi geçti. Atlanan test yok. BuildPipeline, ENV_MountainValley_01 sahnesini tek başlangıç sahnesi olarak derledi. Sonuç 0 hata ve 1 uyarı.
+
+| Play Mode hareket testi | Ölçülen kare | En büyük mesafe farkı (Unity birimi) |
+|---|---:|---:|
+| Main | 72 | 0,0001351 |
+| Pass | 72 | 0,0001812 |
+| Canyon | 72 | 0,0001855 |
+
+Her hatta 300, 1140, 1340 ve 1550 ilerleme değerleri çevresinde yolcu vagonunun ardışık konumları hız × kare süresi ile karşılaştırıldı. Vagon aralığı ve kamera açısı da kontrol edildi. Bu örnekler tam sefer FPS ölçümü değildir.
+
+Play Mode'da ilk saldırıda Recouple ile yük korundu. İkinci saldırı sonrasında 41 kg yük sıfıra indi. R ile süre dolmadan önceye dönülüp tekrar bağlandığında 41 kg ve 116 altın doğrulandı. Edit Mode ayrıca yolcu vagonu kaybını, iki kaybı geri almayı, son adımda müdahaleyi, satış ve ek yük vagonunu kapsıyor. Yerel görüntüler MountainValley_Previews/Routes altında RescueClock, Saved, Lost, RewindRescue ve Restored adlarıyla saklanır.
+
+Windows EXE aynı bilgisayarda 1920×1080 açıldı. Play → Inventory → Auto-Load ile 240 altın ve 0 kg, 116 altın ve 41 kg oldu. Depart sonrası fırtına, Pass seçimi, haydutlar, geri sayım ve kayıp görüldü. Main Menu → Exit pencereyi kapattı. Player.log içinde C# istisnası görülmedi. Kısa W girdileriyle sürekli hızlanma ve tüm sefer Windows'ta doğrulanamadı. Windows'ta kurtarma düğmesine süre dolmadan basılamadı. Kurtarma ve geri sarma doğrulaması Play Mode'a aittir.
+
+---
+
+## Önceki sürümün kabul kaydı
+
 # Iron Caravan · Windows ve arayüz kabul kaydı
 
 16 Aralık 2026 · Unity 6000.3.29f1 · URP · Windows x64

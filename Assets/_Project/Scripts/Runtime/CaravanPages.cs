@@ -48,7 +48,7 @@ internal sealed partial class CaravanPanel
             Fill(page, "Pin", x - 5, y - 5, 10, 10, Wine);
             Txt(page, "Name", data.Station(i), x - 52, y + (i == 2 ? -43 : 15), 104, 28, 16, Ivory, true);
         }
-        bool unlocked = f.Position < 1225;
+        bool unlocked = f.Position < Game.Simulation.ValleyRoutes.Lock;
         int fastest = Trip.Routes.Fastest(f.Storm, Trip.Built);
         Label("Fastest   /   " + data.Lines[fastest], 605, 143, 320).color = Gold;
         Label("Fewest links   /   " + Trip.Routes.FewestStops(), 605, 183, 320);
@@ -88,10 +88,10 @@ internal sealed partial class CaravanPanel
         Key("Reverse", 472, 291, 205, () => Upgrade(2), edit);
         Key("Auto-Arrange", 694, 291, 205, () => Upgrade(1), edit);
         Key(Trip.Train.Split ? "Recouple" : "Decouple", 28, 354, 205, SwitchCoupling,
-            !Boarding && !Trip.Arrived && (!Trip.Train.Split || Trip.State.Position <= Trip.State.CutAt + .05f), true);
+            !Boarding && !Trip.Arrived && (Trip.Train.Split || Trip.Train.Count > 1) && (!Trip.Train.Split || Trip.State.Position <= Trip.State.CutAt + .05f), true);
         Key("Passengers", 250, 354, 205, () => Open(Tab.Passengers));
         Key("Inventory", 472, 354, 205, () => Open(Tab.Inventory));
-        Label(Trip.Train.Split ? "Hold S until the train reaches the detached wagons, then recouple." :
+        Label(Trip.State.Ambush ? "Recouple before the countdown expires. Hold R to rewind." : Trip.Train.Split ? "Hold S until the train reaches the detached wagons, then recouple." :
             Boarding ? "Boarding in progress. Shunting resumes after boarding." : Home ? "Insert the armored wagon behind the lead car. Reverse flips the entire consist." :
             "The consist can be rearranged at the departure station.", 28, 426, 865, 74);
     }
@@ -102,9 +102,9 @@ internal sealed partial class CaravanPanel
         Label("PLATFORM    /    " + data.Station(0), 24, 82, 421).color = Gold;
         Label("Regular queue", 24, 133, 240); Label((q.Remaining - q.VipCount).ToString(), 371, 133, 64);
         Label("VIP priority", 24, 179, 240); Label(q.VipCount.ToString(), 371, 179, 64).color = Gold;
-        Label("On board", 24, 225, 230); Label((game.Settled ? 0 : q.Aboard) + " / " + data.Car(0).capacity, 370, 225, 82);
+        Label("On board", 24, 225, 230); Label(OnBoard + " / " + data.Car(0).capacity, 370, 225, 82);
         Fill(page, "Capacity", 24, 276, 420, 9, Coal);
-        Fill(page, "Occupied", 24, 276, game.Settled ? 0 : 420f * q.Aboard / data.Car(0).capacity, 9, Green);
+        Fill(page, "Occupied", 24, 276, 420f * OnBoard / data.Car(0).capacity, 9, Green);
         Label(!Home ? "Platform closed" : q.Remaining == 0 ? "Boarding complete" : (q.Boarding ? "Boarding   /   " : "Next   /   ") + (q.VipCount > 0 ? "VIP" : "Regular") + " passenger", 24, 301, 420);
         if (Home)
         {
@@ -118,24 +118,27 @@ internal sealed partial class CaravanPanel
     {
         Label("CANYON    /    " + (game.Canyon.Ready ? "Line open" : "Track incomplete"), 24, 86, 421).color = Gold;
         Label("Connect all four spans to open the shortcut.", 24, 127, 418, 60);
-        if (!game.Rails) Key("Buy rails  /  12 gold", 24, 201, 420, () => { game.BuyRails(); Redraw(); }, Market.Money >= 12, true);
-        else
+        for (int i = 0; i < 4; i++)
         {
-            for (int i = 0; i < 4; i++)
-            {
-                int cell = i;
-                bool placed = (game.Canyon.Mask & (1 << i)) != 0;
-                Key((placed ? "Remove " : "Place ") + (i + 1), 24 + 214 * (i % 2), 201 + 60 * (i / 2), 204, () => Edit(cell), true, !placed);
-            }
-            Key("Undo   Ctrl+Z", 24, 338, 204, () => Edit(-1), game.Canyon.CanUndo);
-            Key("Redo   Ctrl+Y", 238, 338, 204, () => Edit(-2), game.Canyon.CanRedo);
+            int cell = i;
+            bool placed = (game.Canyon.Mask & (1 << i)) != 0;
+            Key((placed ? "Remove " : "Place ") + (i + 1) + (placed ? "  /  +25 gold" : "  /  25 gold"), 24 + 214 * (i % 2), 201 + 60 * (i / 2), 204, () => Edit(cell), true, !placed);
         }
+        Key("Undo   Ctrl+Z", 24, 338, 204, () => Edit(-1), game.Canyon.CanUndo);
+        Key("Redo   Ctrl+Y", 238, 338, 204, () => Edit(-2), game.Canyon.CanRedo);
         Key("View routes", 24, 446, 418, () => Open(Tab.Map));
     }
     public void Edit(int cell)
     {
-        if (!Active || Current != Tab.Track || !game.Rails) return;
-        game.Edit(cell); view.ShowRails(game.Canyon.Mask); line.text = data.Lines[Trip.State.Route]; Redraw();
+        if (!Active || Current != Tab.Track) return;
+        if (!game.Edit(cell))
+        {
+            if (cell >= 0 || (cell == -1 ? game.Canyon.CanUndo : game.Canyon.CanRedo))
+                Note("Not enough gold   /   Each span costs 25 gold");
+            return;
+        }
+        Note("Track updated   /   25 gold per span");
+        view.ShowRails(game.Canyon.Mask); line.text = data.Lines[Trip.State.Route]; Redraw();
     }
     void Upgrade(int id)
     {

@@ -28,13 +28,24 @@ internal sealed partial class CaravanPanel
     Text timeLeft;
     Image sand;
     Button hold;
-    int eventCount;
+    int eventCount, lastLoss;
+    readonly string[] countdown = new string[51];
+    int OnBoard => game.Settled ? 0 : Home ? station.Aboard : game.Passengers;
     bool arrived, editing, showingTop;
     public bool Holding { get; private set; }
     public bool Active => hud.gameObject.activeSelf;
     Journey Trip => game.Trip;
     Market Market => game.Market;
-    Tab Current => history.Current();
+    bool collapsed;
+    Tab Current => collapsed ? Tab.World : history.Current();
+
+    public void ToggleNavigation()
+    {
+        if (!Active) return;
+        collapsed = !collapsed;
+        Redraw();
+        Dashboard(false);
+    }
     bool Home => !game.Running;
     bool Boarding => station.Busy;
     string Weight => Market.Inventory.yuk_ogren() + " / " + Market.Capacity + " kg";
@@ -63,6 +74,7 @@ internal sealed partial class CaravanPanel
         Icon(banner, 17, 18, 9);
         bannerText = Txt(banner, "Dispatch", "", 58, 5, 378, 59, 18, Ivory, true);
         banner.gameObject.SetActive(false);
+        for (int i=0;i<=50;i++) countdown[i]="RECOUPLE   /   "+(i/10)+"."+(i%10)+" s";
         history.Open(Tab.World);
         for (int i = 0; i < 64; i++) speeds[i] = (i - 10) + " m/s";
         for (int i = 0; i <= 500; i++) times[i] = (i * .02f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s";
@@ -87,6 +99,8 @@ internal sealed partial class CaravanPanel
             text.rectTransform.anchoredPosition += Vector2.right * 18;
             Icon(b.transform, 12, 7, i); nav[i] = b;
         }
+        var toggle = Btn(hud, "Toggle navigation", "", 18, 88, 46, 38, ToggleNavigation);
+        for (int i=0; i<3; i++) Fill(toggle.transform, "Bar", 11, 10+i*8, 24, 3, Gold);
         var footer = Plate(hud, "Service", 18, 644, 1244, 61);
         progress = Txt(footer, "Progress", "", 15, 4, 60, 52, 18, Gold);
         Fill(footer, "Track", 77, 28, 186, 7, Coal);
@@ -131,10 +145,10 @@ internal sealed partial class CaravanPanel
     {
         wallet.text = Market.Money + " gold";
         weight.text = Weight;
-        people.text = (game.Settled ? 0 : station.Aboard) + " / " + data.Car(0).capacity;
+        people.text = OnBoard + " / " + data.Car(0).capacity;
         depart.gameObject.SetActive(Home);
         depart.interactable = !Boarding && !Trip.Train.Split;
-        couple.gameObject.SetActive(!Home && !Trip.Arrived);
+        couple.gameObject.SetActive(!Home && Trip.State.Split && !Trip.Arrived);
         returnButton.gameObject.SetActive(Trip.Arrived);
         returnButton.GetComponentInChildren<Text>().text = game.Settled ? "Leaderboard" : "Sell at terminal";
         int slot = 0;
@@ -142,14 +156,15 @@ internal sealed partial class CaravanPanel
         {
             var tab = (Tab)i;
             bool available = Home || (tab != Tab.Track && tab != Tab.Workshop);
-            nav[i].gameObject.SetActive(available);
-            if (available) ((RectTransform)nav[i].transform).anchoredPosition = new Vector2(111, -119.5f - 53 * slot++);
+            nav[i].gameObject.SetActive(!collapsed && available);
+            if (available) ((RectTransform)nav[i].transform).anchoredPosition = new Vector2(111, -155.5f - 49 * slot++);
             nav[i].targetGraphic.color = tab == Current ? Wine : Coal;
         }
     }
 
     public void Drive()
     {
+        collapsed = true;
         Close(); Sync();
         Note("W   Accelerate      S   Brake / reverse      R   Rewind");
         Dashboard(false);
@@ -176,6 +191,12 @@ internal sealed partial class CaravanPanel
     public void Dashboard(bool rewind)
     {
         var f = Trip.State;
+        if (lastLoss != f.LostMask)
+        {
+            lastLoss = f.LostMask;
+            if (Current == Tab.Inventory || Current == Tab.Market || Current == Tab.Passengers || Current == Tab.Map) Redraw();
+            else Sync();
+        }
         if (Trip.Arrived != arrived)
         {
             arrived = Trip.Arrived;
@@ -194,19 +215,26 @@ internal sealed partial class CaravanPanel
         if (timeLeft) timeLeft.text = seconds.text;
         if (sand) sand.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Trip.Recorded * .8f);
         if (hold) hold.interactable = Trip.Recorded > 0 && !game.Settled;
-        couple.interactable = f.Split && f.Position <= f.CutAt + .05f;
+        couple.interactable = !rewind && f.Split && f.Position <= f.CutAt + .05f;
         couple.gameObject.SetActive(!Home && f.Split && !Trip.Arrived);
-        bool warn = Current == Tab.World && !Trip.Arrived && (f.Storm || f.Split || rewind);
+        int phase = Trip.AttackPhase;
+        bool loss = f.LostMask != 0 && f.Tick-f.StrikeTick >= Journey.RescueTicks && f.Tick-f.StrikeTick < Journey.RescueTicks+220;
+        bool warn = Current == Tab.World && !Trip.Arrived && (phase < 0 || f.Storm || f.Split || rewind || loss);
         if (banner.gameObject.activeSelf != warn) banner.gameObject.SetActive(warn);
-        if (warn) bannerText.text = rewind ? "TIME COMPASS   /   Rewinding" : f.Split ?
+        if (warn) bannerText.text = rewind ? "TIME COMPASS   /   Rewinding" :
+            phase < 0 ? "AMBUSH   /   Bandits approaching!" :
+            f.Ambush ? countdown[(Trip.Remaining+4)/5] :
+            loss ? "WAGON LOST   /   Hold R to rewind" : f.Split ?
             (f.Ambush ? "BANDIT ATTACK   /   Coupling cut" : "WAGONS DETACHED") :
             (f.Route == 0 ? "SALT STORM   /   Main line slowed" : "SALT STORM   /   Alternate route");
         if (rewind) alert.text = "Rewinding   /   Release to resume";
+        else if (f.Ambush) alert.text = countdown[(Trip.Remaining+4)/5];
+        else if (loss) alert.text = "Wagon lost   /   Hold R, release, then Recouple";
         else if (f.Split) alert.text = couple.interactable ?
-            (f.Ambush ? "Bandit attack!   /   Recouple now" : "Coupling open   /   Recouple now") :
+            (f.Ambush ? "Broken link   /   Recouple now" : "Coupling open   /   Recouple now") :
             "Coupling cut   /   Hold S to reverse to the wagons";
-        else if (alert.text == "Rewinding   /   Release to resume") alert.text = "Journey resumed";
-        int key = f.Route + (f.Storm ? 4 : 0) + (f.Split ? 8 : 0) + (couple.interactable ? 16 : 0) + (f.Position >= 1225 ? 32 : 0);
+        else if (alert.text == "Rewinding   /   Release to resume" || alert.text == "Wagon lost   /   Hold R, release, then Recouple") alert.text = "Journey resumed";
+        int key = f.Route + (f.Storm ? 4 : 0) + (f.Split ? 8 : 0) + (couple.interactable ? 16 : 0) + (f.Position >= Game.Simulation.ValleyRoutes.Lock ? 32 : 0);
         if (key != previous && (Current == Tab.Map || Current == Tab.Train)) Redraw();
         previous = key;
     }
@@ -215,6 +243,7 @@ internal sealed partial class CaravanPanel
     internal void Back()
     {
         if (!Active) { Play(); return; }
+        if (collapsed && history.Current() != Tab.World) { ToggleNavigation(); return; }
         if (history.Back()) Redraw(); else Menu();
     }
     void Close()
@@ -223,6 +252,7 @@ internal sealed partial class CaravanPanel
     }
     void Open(Tab tab)
     {
+        collapsed = false;
         if (Current != tab) history.Open(tab);
         showingTop = false;
         Redraw();
@@ -274,6 +304,6 @@ internal sealed partial class CaravanPanel
         Trip.Couple(!Trip.Train.Split);
         Note(Trip.Train.Split ? "Coupling open" : "Wagons coupled");
         Redraw();
+        Dashboard(false);
     }
 }
-

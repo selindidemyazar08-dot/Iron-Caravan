@@ -2,7 +2,7 @@ using System.Globalization;
 using UnityEngine;
 using Game.Simulation;
 
-internal sealed class ValleyView
+internal sealed partial class ValleyView
 {
     sealed class Path
     {
@@ -46,7 +46,19 @@ internal sealed class ValleyView
     readonly Color daylight;
     readonly float brightness;
     bool storm;
-    public float Zoom = 38;
+    const float NearSize = 19, FarSize = 48;
+    float requestedSize = 31, normalSize = 31, shotWeight;
+    Vector3 followPoint, lastPoint;
+    Quaternion followAngle;
+    bool tracking;
+    Vector3 shotCenter;
+    Quaternion shotAngle;
+    float shotSize;
+    public void Scroll(float delta)
+    {
+        if (Map || Editor || Title || delta == 0) return;
+        requestedSize = Mathf.Clamp(requestedSize - Mathf.Clamp(delta,-1,1)*2, NearSize, FarSize);
+    }
     public bool Map, Editor, Title = true;
     int shown = -1;
 
@@ -68,38 +80,13 @@ internal sealed class ValleyView
             return actor;
         }, attackers.Length);
         var mats = GameObject.Find("PuzzleLine").GetComponent<Renderer>().sharedMaterials;
-        for (int i = 0; i < 4; i++)
-        {
-            var part = new GameObject("Kanyon " + (i + 1));
-            pieces[i] = part;
-            for (int j = 0; j < 5; j++)
-            {
-                float s = 80.759f + (i * 5 + j) * 2.004f;
-                Vector3 a = paths[2].At(s), b = paths[2].At(s + 2.004f);
-                var rotation = Quaternion.LookRotation(b - a);
-                var mid = (a + b) * .5f;
-                Beam(part.transform, mid + Vector3.down * .24f, rotation, new Vector3(4.5f, .2f, .34f), mats[1]);
-                for (int k = -1; k <= 1; k += 2)
-                    Beam(part.transform, mid + rotation * new Vector3(k * 1.49f, -.07f, 0), rotation,
-                        new Vector3(.16f, .14f, 2.025f), mats[0]);
-            }
-            part.SetActive(false);
-        }
+        BuildValley(mats);
+        effects = new ValleyEffects(camera);
         highlight = new GameObject("Makas rotası").AddComponent<LineRenderer>();
         highlight.sharedMaterial = mats[0];
         highlight.widthMultiplier = .65f;
-        highlight.positionCount = 102;
+        highlight.positionCount = 391;
         highlight.enabled = false;
-    }
-
-    static void Beam(Transform parent, Vector3 position, Quaternion rotation, Vector3 size, Material mat)
-    {
-        var beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        beam.GetComponent<Collider>().enabled = false;
-        beam.transform.SetParent(parent, false);
-        beam.transform.SetPositionAndRotation(position, rotation);
-        beam.transform.localScale = size;
-        beam.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     public void ShowRails(int mask)
@@ -107,8 +94,16 @@ internal sealed class ValleyView
         for (int i = 0; i < 4; i++) pieces[i].SetActive((mask & (1 << i)) != 0);
     }
 
-    Vector3 At(float s, int route) => route != 0 && s >= 1244 && s <= 1446
-        ? paths[route].At((s - 1244) * 203.60534f / 202) : paths[0].At(s);
+    Vector3 At(float s, int route)
+    {
+        float d = s - ValleyRoutes.Fork;
+        if (route == 0 || d < 0) return paths[0].At(s);
+        float len = ValleyRoutes.Length(route);
+        return d <= len ? paths[route].At(d) : paths[0].At(ValleyRoutes.Merge + d - len);
+    }
+
+    readonly ValleyEffects effects;
+    public void Dispose() { effects.Dispose(); ReleaseValley(); }
 
     void Follow(Node<int> first, float lead, int route)
     {
@@ -122,30 +117,36 @@ internal sealed class ValleyView
         }
     }
 
-    public void Draw(Journey trip, bool platform)
+    float gap, lastDistance;
+    public void Draw(Journey trip, bool platform, float renderedPosition = Journey.Start)
     {
         var f = trip.State;
-        float s = f.Position;
         int line = f.Route;
+        int phase = trip.AttackPhase;
+        float cut = ValleyRoutes.Distance(f.CutAt,line);
+        float s = ValleyRoutes.Distance(renderedPosition,line);
+        gap = Mathf.MoveTowards(gap, f.Ambush ? 3 : 0, 14*Time.unscaledDeltaTime);
+        s += gap;
+        for (int i=0;i<cars.Length;i++)
+            if ((f.LostMask & (1<<i)) != 0 && cars[i].gameObject.activeSelf)
+                cars[i].gameObject.SetActive(false);
         Vector3 p = At(s, line);
         var q = Quaternion.LookRotation(At(s - 12, line) - At(s + 12, line));
         engine.SetPositionAndRotation(p + q * new Vector3(-2.03f, 1.54f, -10.94f), q);
         Follow(trip.Train.First, s - 25.31f, line);
-        Follow(trip.Train.Detached, f.CutAt - 44.06f, line);
-        if (f.Ambush && !attackers[0])
+        Follow(trip.Train.Detached, cut - 44.06f, line);
+        bool raid = phase < 125;
+        if (raid && !attackers[0])
         {
             for (int i = 0; i < attackers.Length; i++)
             {
                 var actor = bandits.Get();
-                var target = At(f.CutAt - 30 - 4 * i, line);
-                var offsetToTrack = q * Vector3.right * (i == 1 ? 7 : 5);
-                if (offsetToTrack.x > 0) offsetToTrack = -offsetToTrack;
-                actor.transform.SetPositionAndRotation(target + offsetToTrack, Quaternion.LookRotation(-offsetToTrack));
+                effects.Bind(i, actor);
                 actor.SetActive(true);
                 attackers[i] = actor;
             }
         }
-        if (!f.Ambush && attackers[0])
+        if (!raid && attackers[0])
         {
             for (int i = 0; i < attackers.Length; i++)
             {
@@ -154,6 +155,16 @@ internal sealed class ValleyView
                 attackers[i] = null;
             }
         }
+        float focus = (phase < 0 ? s : cut) - 34.68f;
+        Vector3 link = At(focus,line);
+        var forward = (At(focus+2,line)-At(focus-2,line)).normalized;
+        var side = Vector3.Cross(Vector3.up,forward);
+        if (raid)
+        {
+            float lead = phase < 0 ? -phase * Mathf.Max(f.Speed-5,0)*.02f : 0;
+            effects.Raid(phase,At(focus+lead,line),side,forward);
+        }
+        effects.Weather(f.Storm,f.Tick,phase);
         if (storm != f.Storm)
         {
             storm = f.Storm;
@@ -163,11 +174,14 @@ internal sealed class ValleyView
                 sun.intensity = storm ? brightness * .62f : brightness;
             }
         }
+        // Cull the other corridors only once the last wagon has cleared the switch.
+        bool onBranch = f.Position > ValleyRoutes.Fork+115 && f.Position < ValleyRoutes.Merge-76;
+        ShowCorridor(onBranch && !Map && !Editor ? line : -1);
         highlight.enabled = Map;
         if (Map && shown != line)
         {
             shown = line;
-            for (int i = 0; i < 102; i++) highlight.SetPosition(i, At(1244 + 2 * i, line) + Vector3.up * .6f);
+            for (int i = 0; i < 391; i++) highlight.SetPosition(i, At(1000 + ValleyRoutes.Length(line)*i/390, line) + Vector3.up * .6f);
         }
         if (platform) return;
         if (Title)
@@ -178,10 +192,64 @@ internal sealed class ValleyView
             return;
         }
         camera.orthographic = true;
-        camera.orthographicSize = Editor ? 31 : Map ? 65 : f.Split ? 23 : Zoom;
-        var center = Editor ? paths[2].At(101) : Map ? At(1345, 0) : At(f.Split ? f.CutAt - 30 : s - 24, line);
-        var offset = Editor || Map ? new Vector3(0, 100, -2) : new Vector3(-44, 46, -46);
-        if (Editor) center.x -= 17;
+        // Smooth the centreline over the entire consist, not just the engine heading.
+        float rear = s - 25.31f - (trip.Train.Count-1)*18.75f;
+        var target = (At(rear-8,line)+At(s+4,line))*.5f + Vector3.up*2;
+        var tangent = (At(s+6,line)-At(rear-10,line)).normalized;
+        var across = Vector3.Cross(Vector3.up,tangent);
+        var aim = Quaternion.LookRotation(-across + tangent*.24f);
+        float dt = Mathf.Min(Time.unscaledDeltaTime,.08f);
+        bool reset = !tracking || (lastPoint-target).sqrMagnitude > 6400;
+        float smooth = reset ? 1 : 1-Mathf.Exp(-8*dt);
+        // Follow translation exactly. Smooth only composition changes and heading.
+        if (!reset) followPoint += At(s,line)-At(lastDistance,line);
+        followPoint = Vector3.Lerp(followPoint,target,smooth);
+        lastDistance = s;
+        followAngle = reset ? aim : Quaternion.Slerp(followAngle,aim,1-Mathf.Exp(-5*dt));
+        lastPoint = target;
+        tracking = true;
+        normalSize = Mathf.Lerp(normalSize,requestedSize,smooth);
+        float weight = raid ? Mathf.SmoothStep(0,1,Mathf.Min((phase+145)/55f,(125-phase)/65f)) : 0;
+        shotWeight = reset ? weight : Mathf.MoveTowards(shotWeight,weight,dt*2);
+        Vector3 center = followPoint;
+        float zoom = normalSize;
+        var angle = followAngle * Quaternion.Euler(44,0,0);
+        if (shotWeight>0)
+        {
+            if (raid)
+            {
+                shotCenter = link + side*3 + forward*(phase<0 ? -phase*.21f : 0) + Vector3.up*2;
+                shotAngle = Quaternion.LookRotation(-side+forward*.24f)*Quaternion.Euler(onBranch ? 41 : 33,0,0);
+                shotSize = Mathf.Min(normalSize,10 + Mathf.Max(0,-phase)*.18f);
+            }
+            center = Vector3.Lerp(center,shotCenter,shotWeight);
+            angle = Quaternion.Slerp(angle,shotAngle,shotWeight);
+            zoom = Mathf.Lerp(normalSize,shotSize,shotWeight);
+        }
+        var offset = angle * Vector3.back * 119;
+        if (Map || Editor)
+        {
+            center = Editor ? paths[2].At(390) : At(1000 + ValleyRoutes.Length(line)*.5f,line);
+            zoom = Editor ? 30 : 64;
+            center.x -= zoom * camera.aspect * (Editor ? .53f : .76f);
+            offset = new Vector3(0,110,-2);
+        }
+        camera.orthographicSize = zoom;
+        if (!Map && !Editor)
+        {
+            // Moving along the optical axis leaves orthographic magnification unchanged.
+            var axis = offset.normalized;
+            float distance = offset.magnitude;
+            var terrain = Terrain.activeTerrain;
+            while (distance < 210)
+            {
+                var eye = center + axis*distance;
+                if (eye.y > terrain.SampleHeight(eye)+terrain.transform.position.y+16 &&
+                    !Physics.CheckSphere(eye,2,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) break;
+                distance += 8;
+            }
+            offset = axis*distance;
+        }
         camera.transform.SetPositionAndRotation(center + offset, Quaternion.LookRotation(-offset));
     }
 }

@@ -37,7 +37,7 @@ internal sealed partial class CaravanPanel
     {
         Label("PAYLOAD     /     " + Weight, 27, 83, 590, 40, 20).color = Gold;
         Fill(page, "Limit", 27, 135, 890, 10, Coal);
-        Fill(page, "Load", 27, 135, 890f * Market.Inventory.yuk_ogren() / Market.Capacity, 10, Green);
+        Fill(page, "Load", 27, 135, Market.Capacity == 0 ? 0 : 890f * Market.Inventory.yuk_ogren() / Market.Capacity, 10, Green);
         for (int i = 0; i < Market.Count; i++)
         {
             var row = Market.Hold[i]; int x = 28 + 299 * (i % 3), y = 169 + 124 * (i / 3);

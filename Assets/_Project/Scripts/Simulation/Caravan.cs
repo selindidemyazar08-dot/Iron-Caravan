@@ -4,13 +4,21 @@ namespace Game.Simulation
     {
         public readonly Journey Trip;
         public readonly Market Market;
-        public readonly Canyon Canyon = new Canyon();
+        public readonly Canyon Canyon;
         public bool Running { get; private set; }
         public bool Settled { get; private set; }
-        public bool Rails { get; private set; }
-        public int Passengers { get; private set; }
+        int boarded;
+        public int Passengers => (Trip.State.LostMask & 1) == 0 ? boarded : 0;
         public int Fare { get; private set; }
-        public Caravan(Journey trip, Market market) { Trip = trip; Market = market; }
+        public Caravan(Journey trip, Market market) : this(trip, market, 0) {}
+        Caravan(Journey trip, Market market, int mask)
+        {
+            Trip = trip;
+            Market = market;
+            Canyon = new Canyon(market, mask);
+            Trip.Built = Canyon.Ready;
+            if (Trip.State.Automatic) Trip.Select(-1);
+        }
 
         // Only a settled trip can pass its assets to the next service.
         public Caravan Next(Journey fresh)
@@ -18,10 +26,9 @@ namespace Game.Simulation
             if (!Settled) throw new System.InvalidOperationException();
             fresh.Protected = Trip.Protected;
             fresh.Upgraded = Trip.Upgraded;
-            if (Trip.Train.Count == 4) fresh.Train.InsertCargo();
-            var next = new Caravan(fresh, Market) { Rails = Rails };
-            for (int i = 0; i < 4; i++)
-                if ((Canyon.Mask & (1 << i)) != 0) next.Edit(i);
+            Market.ResetFleet(Trip.State.LostMask);
+            if (Market.HasExtra) fresh.Train.InsertCargo();
+            var next = new Caravan(fresh, Market, Canyon.Mask);
             Market.ResetScore();
             return next;
         }
@@ -29,24 +36,21 @@ namespace Game.Simulation
         public bool Depart(int passengers)
         {
             if (Running || Trip.Train.Split) return false;
-            Passengers = passengers;
+            boarded = passengers;
+            Market.SealManifest();
+            Trip.ManifestChanged += Market.ApplyLoss;
             Running = true;
             return true;
         }
 
-        public void BuyRails()
+        public bool Edit(int cell)
         {
-            if (!Running && !Rails && Market.Spend(12)) Rails = true;
-        }
-
-        public void Edit(int cell)
-        {
-            if (!Rails || Running) return;
-            if (cell == -1) Canyon.Undo();
-            else if (cell == -2) Canyon.Redo();
-            else Canyon.Toggle(cell);
+            if (Running) return false;
+            bool changed = cell == -1 ? Canyon.Undo() : cell == -2 ? Canyon.Redo() : Canyon.Toggle(cell);
+            if (!changed) return false;
             Trip.Built = Canyon.Ready;
             if (Trip.State.Automatic || !Canyon.Ready && Trip.State.Route == 2) Trip.Select(-1);
+            return true;
         }
 
         public void Workshop(int action, int price, int capacity)
@@ -72,6 +76,7 @@ namespace Game.Simulation
         {
             if (!Trip.Arrived || Settled) return;
             Settled = true;
+            Trip.ManifestChanged -= Market.ApplyLoss;
             Fare = Passengers * 4 - Market.Fee(Trip.State.Route, Trip.State.Storm);
             Market.Sell();
             Market.Settle(Fare);

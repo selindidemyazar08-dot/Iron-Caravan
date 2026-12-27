@@ -110,12 +110,14 @@ public class IntegrationTests
                 Assert.IsTrue(top[i].Destination != top[j].Destination || top[i].Line != top[j].Line);
         }
         Assert.AreEqual(1, trip.Routes.Fastest(true, false));
-        game.BuyRails();
+        int beforeRails = market.Money;
         for (int i = 0; i < 200; i++) game.Edit(i % 4);
         for (int i = 0; i < 200; i++) game.Edit(-1);
         Assert.AreEqual(0, game.Canyon.Mask);
+        Assert.AreEqual(beforeRails, market.Money);
         for (int i = 0; i < 4; i++) game.Edit(-2);
         Assert.IsTrue(game.Canyon.Ready);
+        Assert.AreEqual(beforeRails - 100, market.Money);
         Assert.AreEqual(2, trip.State.Route);
         game.Depart(9);
         for (int i = 0; i < 4000; i++) trip.Step(1, false);

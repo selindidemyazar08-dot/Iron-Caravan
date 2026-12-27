@@ -19,6 +19,11 @@ namespace Game.Simulation
     {
         public readonly Offer[] Rows;
         public readonly Offer[] Hold;
+        readonly Offer[] manifest;
+        readonly int[] wagonBits;
+        readonly int baseCapacity;
+        int loaded, departureCapacity;
+        internal bool HasExtra => Capacity > baseCapacity;
         public readonly Inventory Inventory = new Inventory();
         public int Money { get; private set; } = 240;
         public int Count { get; private set; }
@@ -27,6 +32,9 @@ namespace Game.Simulation
         public Market(Offer[] offers, int capacity)
         {
             Rows = offers;
+            manifest = new Offer[offers.Length];
+            wagonBits = new int[offers.Length];
+            baseCapacity = capacity;
             Capacity = capacity;
             Hold = new Offer[offers.Length];
         }
@@ -74,6 +82,37 @@ namespace Game.Simulation
                 foreach (var row in Rows) if (row.Item.Name == loaded[i].Name) Buy(row);
         }
 
+        // Trading is closed in transit. Snapshots therefore need only a loss mask.
+        internal void SealManifest()
+        {
+            loaded = Count;
+            departureCapacity = Capacity;
+            int remaining = baseCapacity;
+            // Hold is already sorted by weight. Pack the largest lots first.
+            for (int i=loaded-1;i>=0;i--)
+            {
+                manifest[i] = Hold[i];
+                int kg = Hold[i].Item.Weight;
+                wagonBits[i] = kg <= remaining ? 2 : 8;
+                if (kg <= remaining) remaining -= kg;
+            }
+        }
+
+        internal void ApplyLoss(int mask)
+        {
+            int extra = (mask & 8) == 0 ? departureCapacity-baseCapacity : 0;
+            Capacity = ((mask & 2) == 0 ? baseCapacity : 0) + extra;
+            Inventory.yük_cıkar(Inventory.yuk_ogren());
+            Count = 0;
+            for (int i=0;i<loaded;i++)
+            {
+                if ((wagonBits[i] & mask) != 0) continue;
+                Hold[Count++] = manifest[i];
+                Inventory.yük_ekle(manifest[i].Item.Weight);
+            }
+            for (int i=Count;i<loaded;i++) Hold[i] = default;
+        }
+
         public void Sell()
         {
             while (Count > 0)
@@ -85,6 +124,13 @@ namespace Game.Simulation
                 Hold[Count] = default;
             }
         }
+
+        internal void ResetFleet(int lostMask)
+        {
+            Capacity = (lostMask & 8) == 0 ? departureCapacity : baseCapacity;
+        }
+
+        internal void RefundRail() => Money += Canyon.Price;
 
         internal void Settle(int amount)
         {

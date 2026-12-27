@@ -65,14 +65,16 @@ public class ValleyPlayTests
             Assert.Greater(game.Market.Inventory.yuk_ogren(),0);
             Press("Routes"); Press("Top 5 profitable");
             Assert.AreEqual(5,System.Array.FindAll(hud.GetComponentsInChildren<Image>(),i=>i.name=="Offer").Length);
-            Press("Back"); Press("Track"); Press("Buy rails  /  12 gold");
-            for(int i=1;i<=4;i++) Press("Place "+i);
+            Press("Back"); Press("Track");
+            for(int i=1;i<=4;i++) Press("Place "+i+"  /  25 gold");
             Assert.IsTrue(game.Canyon.Ready);
             Press("Undo   Ctrl+Z"); Assert.IsFalse(game.Canyon.Ready);
             Press("Redo   Ctrl+Y"); Press("Back"); Press("Depart");
             Assert.IsTrue(game.Running);
             Assert.AreEqual(9,game.Passengers);
             Assert.AreEqual(2,game.Trip.State.Route);
+            Assert.IsFalse(hud.Find("Routes").gameObject.activeSelf);
+            Press("Toggle navigation");
             Press("Compass");
             Assert.IsNotNull(hud.Find("Time Compass/Seconds"));
             Press("Back");
