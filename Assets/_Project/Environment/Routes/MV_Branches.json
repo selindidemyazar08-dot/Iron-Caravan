@@ -1,0 +1,19 @@
+{
+  "Bypass": {
+    "fromMain": 1000,
+    "toMain": 1700,
+    "length": 777.6281161407447,
+    "points": 390,
+    "gap": []
+  },
+  "Puzzle": {
+    "fromMain": 1000,
+    "toMain": 1700,
+    "length": 767.3383268244719,
+    "points": 385,
+    "gap": [
+      370,
+      410
+    ]
+  }
+}

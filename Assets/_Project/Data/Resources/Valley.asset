@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2af4243d59774fb981774a88ee3ced4d, type: 3}
+  m_Name: Valley
+  m_EditorClassIdentifier:
+  locomotive: {fileID: 6883090076199419036, guid: 8f8e8edec8739514eb81928ad3413d2a, type: 3}
+  bandit: {fileID: 2978608153798201104, guid: 0133618b0af8f114f9bfbb23e4e24f28, type: 3}
+  wagons:
+  - prefab: {fileID: 2277283048049530794, guid: cd3aacb88d798244da4bfa456913d9a5, type: 3}
+    capacity: 9
+    price: 0
+  - prefab: {fileID: 754919384424792585, guid: e07ab56da9d311d43925d4ef1ad8b5ce, type: 3}
+    capacity: 55
+    price: 65
+  - prefab: {fileID: 3598424040352947647, guid: 6f85db34ffe28ee47b04668019a2abf8, type: 3}
+    capacity: 0
+    price: 45
+  tracks:
+  - {fileID: 4900000, guid: 8a4785347edaa164c8db6cee39f8f1ac, type: 3}
+  - {fileID: 4900000, guid: ea4faff17183335479b6ae13e77509be, type: 3}
+  - {fileID: 4900000, guid: 081cc67c49f1b2e438f236eb3aef3429, type: 3}
+  stations:
+  - Bozkır
+  - Canyon
+  - Pass
+  - Mine
+  - Junction
+  - Çınar
+  margins: 00000000320000003c000000460000005000000064000000
+  lines:
+  - Main
+  - Pass
+  - Canyon
+  cargo:
+  - label: Salt
+    weight: 16
+    price: 18
+    sale: 32
+    rarity: 1
+  - label: Silk
+    weight: 7
+    price: 34
+    sale: 72
+    rarity: 3
+  - label: Coal
+    weight: 28
+    price: 16
+    sale: 40
+    rarity: 1
+  - label: Copper
+    weight: 19
+    price: 28
+    sale: 64
+    rarity: 2
+  - label: Tea
+    weight: 10
+    price: 20
+    sale: 45
+    rarity: 2
+  - label: Watch
+    weight: 5
+    price: 42
+    sale: 79
+    rarity: 3
+  stormStart: 400
+  firstWave: 900
+  vipTicket: 5
+  patienceSeconds: 120
+  stormEnd: 2000
+  lastWave: 2250
